@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build-macos:
-    name: Build, Verify & Package (macOS arm64)
+    name: Build, Verify, Sign & Package (macOS arm64)
     runs-on: macos-15
 
     steps:
@@ -23,34 +23,90 @@ jobs:
       - name: Run DSP & IPC Verification Suite
         run: swift run -c release SoundScopeVerify
 
-      - name: Determine Version
-        id: version
+      - name: Determine Version & Signing Mode
+        id: meta
+        env:
+          HAS_SIGNING: ${{ secrets.DEVELOPER_ID_P12_BASE64 != '' && secrets.APPLE_ID != '' && secrets.APPLE_APP_SPECIFIC_PASSWORD != '' && secrets.DEVELOPER_TEAM_ID != '' }}
         run: |
           if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
             echo "ver=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
           else
             echo "ver=0.2.0-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           fi
+          if [[ "$HAS_SIGNING" == "true" && "${GITHUB_EVENT_NAME}" != "pull_request" ]]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Build App, AUv2 Plugin, and DMG
-        run: ./scripts/package-release.sh "${{ steps.version.outputs.ver }}"
+      - name: Import Developer ID Certificate & Notary Credentials
+        if: steps.meta.outputs.signed == 'true'
+        env:
+          DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          DEVELOPER_TEAM_ID: ${{ secrets.DEVELOPER_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          KEYCHAIN="$RUNNER_TEMP/soundscope-signing.keychain-db"
+          CERT="$RUNNER_TEMP/developer-id.p12"
+          KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
+          echo "$DEVELOPER_ID_P12_BASE64" | base64 --decode > "$CERT"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 1800 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$CERT" -k "$KEYCHAIN" -P "$DEVELOPER_ID_P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" "$HOME/Library/Keychains/login.keychain-db"
+          security find-identity -v -p codesigning "$KEYCHAIN"
+          xcrun notarytool store-credentials SoundScope-Notary \
+            --apple-id "$APPLE_ID" \
+            --password "$APPLE_APP_SPECIFIC_PASSWORD" \
+            --team-id "$DEVELOPER_TEAM_ID" --validate
+
+      - name: Build, Sign, Notarize & Package DMG
+        env:
+          DEVELOPER_TEAM_ID: ${{ secrets.DEVELOPER_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          if [[ "${{ steps.meta.outputs.signed }}" == "true" ]]; then
+            CODESIGN_IDENTITY="Developer ID Application" \
+            NOTARY_PROFILE="SoundScope-Notary" \
+            ./scripts/package-release.sh "${{ steps.meta.outputs.ver }}"
+            codesign -dv --verbose=4 build/SoundScope.app 2>&1 | grep -F "TeamIdentifier=$DEVELOPER_TEAM_ID"
+            codesign -dv --verbose=4 build/SoundScopeSend.component 2>&1 | grep -F "TeamIdentifier=$DEVELOPER_TEAM_ID"
+          else
+            ./scripts/package-release.sh "${{ steps.meta.outputs.ver }}"
+          fi
 
       - name: Validate Audio Unit with Apple auval
         run: |
+          set -euo pipefail
+          cp -R build/SoundScopeSend.component "$HOME/Library/Audio/Plug-Ins/Components/"
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
           sleep 1
           auval -v aufx SScp TMcn
+
+      - name: Compute DMG SHA-256
+        id: sha
+        run: |
+          DMG="build/release-${{ steps.meta.outputs.ver }}/SoundScope-${{ steps.meta.outputs.ver }}-macOS.dmg"
+          SHA256="$(shasum -a 256 "$DMG" | awk '{print $1}')"
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+          echo "dmg=$DMG" >> "$GITHUB_OUTPUT"
 
       - name: Upload DMG Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SoundScope-${{ steps.version.outputs.ver }}-macOS-arm64
-          path: build/release-${{ steps.version.outputs.ver }}/*.dmg
+          name: SoundScope-${{ steps.meta.outputs.ver }}-macOS-arm64
+          path: ${{ steps.sha.outputs.dmg }}
 
       - name: Publish GitHub Release (on tag)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: build/release-${{ steps.version.outputs.ver }}/*.dmg
+          files: ${{ steps.sha.outputs.dmg }}
           generate_release_notes: true
           body: |
             ## SoundScope ${{ github.ref_name }} (macOS Apple Silicon)
@@ -59,10 +115,17 @@ jobs:
             - **SoundScope.app** — floating audio visualizer bar (macOS 14.2+)
             - **SoundScopeSend.component** — zero-latency AUv2 send plugin for Ableton Live & MPC Desktop
 
+            Signed & Notarized: `${{ steps.meta.outputs.signed }}`
+            SHA-256: `${{ steps.sha.outputs.sha256 }}`
+
             ### Install
-            1. Open the `.dmg` and drag **SoundScope.app** to `/Applications`.
-            2. Copy **SoundScopeSend.component** into `~/Library/Audio/Plug-Ins/Components/` and restart your DAW.
-            3. Since CI builds are ad-hoc signed, if macOS Gatekeeper blocks first launch, run once in Terminal:
-               ```bash
-               xattr -dr com.apple.quarantine /Applications/SoundScope.app ~/Library/Audio/Plug-Ins/Components/SoundScopeSend.component
-               ```
+            ```bash
+            brew install --cask tmcinerney/tap/soundscope
+            ```
+            Or open the `.dmg`, drag **SoundScope.app** to `/Applications`, and copy **SoundScopeSend.component** to `~/Library/Audio/Plug-Ins/Components/`.
+
+      - name: Remove Imported Signing Material
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/soundscope-signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/developer-id.p12"

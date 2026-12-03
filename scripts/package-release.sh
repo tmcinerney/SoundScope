@@ -17,10 +17,16 @@ echo "==> Building SoundScopeSend.component ($VERSION)"
 
 if [[ "$SIGN_IDENTITY" != "-" ]]; then
     echo "==> Signing with Developer ID: $SIGN_IDENTITY (hardened runtime)"
-    codesign --force --deep --options runtime --timestamp --sign "$SIGN_IDENTITY" build/SoundScope.app
-    codesign --force --deep --options runtime --timestamp --sign "$SIGN_IDENTITY" build/SoundScopeSend.component
+    codesign --force --deep --options runtime --timestamp \
+        --entitlements SoundScope.entitlements \
+        --sign "$SIGN_IDENTITY" build/SoundScope.app
+    codesign --verify --deep --strict --verbose=2 build/SoundScope.app
+
+    codesign --force --deep --options runtime --timestamp \
+        --sign "$SIGN_IDENTITY" build/SoundScopeSend.component
+    codesign --verify --deep --strict --verbose=2 build/SoundScopeSend.component
 else
-    echo "==> Using ad-hoc signature (set CODESIGN_IDENTITY='Developer ID Application: ...' for notarized release)"
+    echo "==> Using ad-hoc signature (set CODESIGN_IDENTITY='Developer ID Application' for notarized release)"
 fi
 
 rm -rf "$OUT_DIR"
@@ -38,10 +44,6 @@ SoundScope Installation
    (or /Library/Audio/Plug-Ins/Components/ for all users)
 3. Restart Ableton Live / MPC Desktop, then find:
      Plug-Ins -> AUv2 -> SoundScope -> SoundScope Send
-
-Note (ad-hoc unsigned builds):
-If macOS Gatekeeper blocks first launch, run once in Terminal:
-  xattr -dr com.apple.quarantine /Applications/SoundScope.app ~/Library/Audio/Plug-Ins/Components/SoundScopeSend.component
 EOF
 
 hdiutil create -volname "SoundScope $VERSION" -srcfolder "$STAGE_DIR" -ov -format UDZO "$DMG_PATH" >/dev/null
@@ -51,8 +53,10 @@ if [[ "$SIGN_IDENTITY" != "-" ]]; then
     codesign --force --timestamp --sign "$SIGN_IDENTITY" "$DMG_PATH"
     if [[ -n "${NOTARY_PROFILE:-}" ]]; then
         echo "==> Submitting to Apple Notary Service (profile: $NOTARY_PROFILE)"
-        xcrun notarytool submit "$DMG_PATH" --keychain-profile "$NOTARY_PROFILE" --wait
+        xcrun notarytool submit "$DMG_PATH" --keychain-profile "$NOTARY_PROFILE" --wait --output-format json > "$OUT_DIR/notary-result.json"
+        test "$(jq -r .status "$OUT_DIR/notary-result.json")" = "Accepted"
         xcrun stapler staple "$DMG_PATH"
+        xcrun stapler validate "$DMG_PATH"
     fi
 fi
 
