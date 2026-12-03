@@ -13,7 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let audioEngine = AudioEngine()
     private let uiState = ScopeUIState()
     private lazy var analyzer = AudioAnalyzer(palette: uiState.theme.palette)
-    private var expandedHeight: CGFloat = 220
+    private var lastHorizontalHeight: CGFloat = 220
 
     private let frameKey = "SoundScope.windowFrame"
 
@@ -31,11 +31,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let initialFrame: NSRect
         if let saved = UserDefaults.standard.string(forKey: frameKey) {
             let parsed = NSRectFromString(saved)
-            initialFrame = (parsed.width >= 320 && parsed.height >= 120) ? parsed : defaultFrame
+            initialFrame = (parsed.width >= 340 && parsed.height >= 140) ? parsed : defaultFrame
         } else {
             initialFrame = defaultFrame
         }
-        expandedHeight = max(160, initialFrame.height)
+        if initialFrame.width >= initialFrame.height {
+            lastHorizontalHeight = max(160, min(360, initialFrame.height))
+        }
 
         panel = FloatingScopePanel(
             contentRect: initialFrame,
@@ -54,15 +56,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.isMovableByWindowBackground = true
         panel.backgroundColor = NSColor(calibratedRed: 0.06, green: 0.065, blue: 0.08, alpha: 0.96)
-        panel.minSize = NSSize(width: 320, height: 34)
+        panel.minSize = NSSize(width: 340, height: 140)
 
         let rootView = ScopeBarView(
             audioEngine: audioEngine,
             analyzer: analyzer,
             onDock: { [weak self] edge in self?.dock(edge) },
             onToggleAlwaysOnTop: { [weak self] pinned in self?.setAlwaysOnTop(pinned) },
-            onToggleCollapse: { [weak self] collapsed in self?.setCollapsed(collapsed) },
-            onHide: { [weak self] in self?.panel.orderOut(nil) },
+            onMinimizeToTray: { [weak self] in self?.panel.orderOut(nil) },
             onQuit: { NSApp.terminate(nil) },
             uiState: uiState
         )
@@ -88,13 +89,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func windowDidResize(_ notification: Notification) {
-        if !uiState.isCollapsed {
-            expandedHeight = max(140, panel.frame.height)
-            saveFrame()
+        if panel.frame.width >= panel.frame.height {
+            lastHorizontalHeight = max(160, min(360, panel.frame.height))
         }
+        saveFrame()
     }
 
-    // MARK: - Menu Bar Icon
+    // MARK: - Menu Bar Tray Icon
 
     private func setupStatusBarItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -156,45 +157,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.level = pinned ? .floating : .normal
     }
 
-    private func setCollapsed(_ collapsed: Bool) {
-        var frame = panel.frame
-        if collapsed {
-            expandedHeight = max(150, frame.height)
-            let newH: CGFloat = 34
-            // Keep top or bottom edge anchored depending on which half of screen it sits on
-            if let screen = panel.screen ?? NSScreen.main, frame.midY > screen.visibleFrame.midY {
-                frame.origin.y += (frame.height - newH)
-            }
-            frame.size.height = newH
-        } else {
-            let newH = max(160, expandedHeight)
-            if let screen = panel.screen ?? NSScreen.main, frame.midY > screen.visibleFrame.midY {
-                frame.origin.y -= (newH - frame.height)
-            }
-            frame.size.height = newH
-        }
-        panel.setFrame(frame, display: true, animate: true)
-    }
-
     private func dock(_ edge: DockEdge) {
         guard let screen = panel.screen ?? NSScreen.main else { return }
-        if uiState.isCollapsed {
-            uiState.isCollapsed = false
-        }
         let vis = screen.visibleFrame
         let target: NSRect
         switch edge {
         case .bottom:
-            let h = min(max(expandedHeight, 180), 340)
+            let h = min(max(lastHorizontalHeight, 180), 340)
             target = NSRect(x: vis.minX + 12, y: vis.minY + 8, width: vis.width - 24, height: h)
         case .top:
-            let h = min(max(expandedHeight, 180), 340)
+            let h = min(max(lastHorizontalHeight, 180), 340)
             target = NSRect(x: vis.minX + 12, y: vis.maxY - h - 8, width: vis.width - 24, height: h)
         case .left:
-            let w: CGFloat = 360
+            let w: CGFloat = 390
             target = NSRect(x: vis.minX + 8, y: vis.minY + 12, width: w, height: vis.height - 24)
         case .right:
-            let w: CGFloat = 360
+            let w: CGFloat = 390
             target = NSRect(x: vis.maxX - w - 8, y: vis.minY + 12, width: w, height: vis.height - 24)
         }
         panel.setFrame(target, display: true, animate: true)
@@ -202,7 +180,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func saveFrame() {
-        guard !uiState.isCollapsed else { return }
         UserDefaults.standard.set(NSStringFromRect(panel.frame), forKey: frameKey)
     }
 }

@@ -23,7 +23,6 @@ final class ScopeUIState: ObservableObject {
     @Published var showSpectrogram = true
     @Published var showStereo = true
     @Published var soloPanel: PanelKind? = nil
-    @Published var isCollapsed = false
     @Published var alwaysOnTop: Bool {
         didSet { UserDefaults.standard.set(alwaysOnTop, forKey: "SoundScope.alwaysOnTop") }
     }
@@ -55,147 +54,55 @@ struct ScopeBarView: View {
     let analyzer: AudioAnalyzer
     let onDock: (DockEdge) -> Void
     let onToggleAlwaysOnTop: (Bool) -> Void
-    let onToggleCollapse: (Bool) -> Void
-    let onHide: () -> Void
+    let onMinimizeToTray: () -> Void
     let onQuit: () -> Void
 
     @ObservedObject var uiState: ScopeUIState
 
     var body: some View {
-        VStack(spacing: uiState.isCollapsed ? 0 : 6) {
-            // Compact top control bar
-            HStack(spacing: 7) {
-                Text("SOUNDSCOPE")
-                    .font(.system(size: 10, weight: .heavy, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.85))
-
-                Picker("", selection: Binding(
-                    get: { audioEngine.selectedSource },
-                    set: { audioEngine.start(source: $0) }
-                )) {
-                    ForEach(audioEngine.availableSources) { src in
-                        Text(src.displayName).tag(src)
-                    }
-                }
-                .labelsHidden()
-                .frame(maxWidth: 215)
-                .controlSize(.small)
-
-                Button(action: { audioEngine.refreshSources() }) {
-                    Image(systemName: "arrow.clockwise")
-                }
-                .buttonStyle(.borderless)
-                .help("Refresh audio sources & running apps")
-
-                Text(audioEngine.statusText)
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(audioEngine.isRunning ? uiState.theme.stereoStroke : .orange)
-                    .lineLimit(1)
-
-                Spacer(minLength: 4)
-
-                if !uiState.isCollapsed {
-                    ToggleButton(title: uiState.isFrozen ? "Ghost: ON" : "Freeze", isOn: uiState.isFrozen, tint: .orange) {
-                        uiState.isFrozen = analyzer.toggleFreeze()
-                    }
-                    ToggleButton(title: "Harm", isOn: uiState.showHarmonics, tint: .yellow) {
-                        uiState.showHarmonics.toggle()
-                    }
-
-                    Divider().frame(height: 12)
-
-                    ToggleButton(title: "Scope", isOn: isPanelActive(.scope), tint: .cyan) {
-                        togglePanel(.scope)
-                    }
-                    ToggleButton(title: "Spec", isOn: isPanelActive(.spectrum), tint: .blue) {
-                        togglePanel(.spectrum)
-                    }
-                    ToggleButton(title: "Fall", isOn: isPanelActive(.spectrogram), tint: .purple) {
-                        togglePanel(.spectrogram)
-                    }
-                    ToggleButton(title: "Stereo", isOn: isPanelActive(.stereo), tint: .green) {
-                        togglePanel(.stereo)
-                    }
-
-                    Divider().frame(height: 12)
-                }
-
-                // Theme menu
-                Menu {
-                    ForEach(ScopeTheme.allCases) { theme in
-                        Button {
-                            uiState.theme = theme
-                            analyzer.palette = theme.palette
-                        } label: {
-                            HStack {
-                                Text(theme.rawValue)
-                                if uiState.theme == theme {
-                                    Image(systemName: "checkmark")
-                                }
-                            }
+        GeometryReader { outerGeo in
+            let isCompact = outerGeo.size.width < 780
+            VStack(spacing: 6) {
+                if isCompact {
+                    VStack(spacing: 5) {
+                        HStack(spacing: 6) {
+                            sourcePicker
+                                .frame(minWidth: 110, maxWidth: .infinity)
+                            refreshButton
+                            windowButtons
+                        }
+                        HStack(spacing: 5) {
+                            meterToggleButtons
+                            Spacer(minLength: 2)
+                            statusLabel
                         }
                     }
-                } label: {
-                    Image(systemName: "paintpalette")
-                }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .help("Color Theme (\(uiState.theme.rawValue))")
+                    .padding(.horizontal, 8)
+                    .padding(.top, 6)
+                } else {
+                    HStack(spacing: 7) {
+                        Text("SOUNDSCOPE")
+                            .font(.system(size: 10, weight: .heavy, design: .monospaced))
+                            .foregroundStyle(.white.opacity(0.85))
+                            .fixedSize()
 
-                // 4-edge Docking menu
-                Menu {
-                    Button("Dock Bottom") { onDock(.bottom) }
-                    Button("Dock Top") { onDock(.top) }
-                    Button("Dock Left") { onDock(.left) }
-                    Button("Dock Right") { onDock(.right) }
-                } label: {
-                    Image(systemName: "rectangle.inset.bottomleading.filled")
-                }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .help("Dock to Screen Edge")
+                        sourcePicker
+                            .frame(maxWidth: 215)
 
-                // Always on Top toggle
-                Button(action: {
-                    uiState.alwaysOnTop.toggle()
-                    onToggleAlwaysOnTop(uiState.alwaysOnTop)
-                }) {
-                    Image(systemName: uiState.alwaysOnTop ? "pin.fill" : "pin.slash")
-                        .foregroundStyle(uiState.alwaysOnTop ? uiState.theme.scopeStroke : .white.opacity(0.45))
-                }
-                .buttonStyle(.borderless)
-                .help(uiState.alwaysOnTop ? "Always on Top: ON" : "Always on Top: OFF")
+                        refreshButton
+                        statusLabel
 
-                // Collapse / Expand bar
-                Button(action: {
-                    uiState.isCollapsed.toggle()
-                    onToggleCollapse(uiState.isCollapsed)
-                }) {
-                    Image(systemName: uiState.isCollapsed ? "chevron.up.circle" : "chevron.down.circle")
-                }
-                .buttonStyle(.borderless)
-                .help(uiState.isCollapsed ? "Expand Meters" : "Collapse to Slim Bar")
+                        Spacer(minLength: 4)
 
-                // Minimize / Hide to menu bar
-                Button(action: onHide) {
-                    Image(systemName: "minus.circle")
+                        meterToggleButtons
+                        Divider().frame(height: 12)
+                        windowButtons
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.top, 6)
                 }
-                .buttonStyle(.borderless)
-                .help("Hide to Menu Bar")
 
-                // Quit
-                Button(action: onQuit) {
-                    Image(systemName: "xmark.circle")
-                }
-                .buttonStyle(.borderless)
-                .help("Quit SoundScope")
-            }
-            .padding(.horizontal, 10)
-            .padding(.top, 6)
-            .padding(.bottom, uiState.isCollapsed ? 6 : 0)
-
-            // 60fps visualization strip (hidden when collapsed)
-            if !uiState.isCollapsed {
+                // 60fps visualization strip
                 TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { _ in
                     let snap = analyzer.process(
                         ringBuffer: audioEngine.ringBuffer,
@@ -257,6 +164,122 @@ struct ScopeBarView: View {
             }
         }
         .preferredColorScheme(.dark)
+    }
+
+    private var sourcePicker: some View {
+        Picker("", selection: Binding(
+            get: { audioEngine.selectedSource },
+            set: { audioEngine.start(source: $0) }
+        )) {
+            ForEach(audioEngine.availableSources) { src in
+                Text(src.displayName).tag(src)
+            }
+        }
+        .labelsHidden()
+        .controlSize(.small)
+    }
+
+    private var refreshButton: some View {
+        Button(action: { audioEngine.refreshSources() }) {
+            Image(systemName: "arrow.clockwise")
+        }
+        .buttonStyle(.borderless)
+        .fixedSize()
+        .help("Refresh audio sources & running apps")
+    }
+
+    private var statusLabel: some View {
+        Text(audioEngine.statusText)
+            .font(.system(size: 9.5, design: .monospaced))
+            .foregroundStyle(audioEngine.isRunning ? uiState.theme.stereoStroke : .orange)
+            .lineLimit(1)
+            .truncationMode(.tail)
+    }
+
+    @ViewBuilder
+    private var meterToggleButtons: some View {
+        ToggleButton(title: uiState.isFrozen ? "Ghost" : "Freeze", isOn: uiState.isFrozen, tint: .orange) {
+            uiState.isFrozen = analyzer.toggleFreeze()
+        }
+        ToggleButton(title: "Harm", isOn: uiState.showHarmonics, tint: .yellow) {
+            uiState.showHarmonics.toggle()
+        }
+
+        Divider().frame(height: 12)
+
+        ToggleButton(title: "Scope", isOn: isPanelActive(.scope), tint: .cyan) {
+            togglePanel(.scope)
+        }
+        ToggleButton(title: "Spec", isOn: isPanelActive(.spectrum), tint: .blue) {
+            togglePanel(.spectrum)
+        }
+        ToggleButton(title: "Fall", isOn: isPanelActive(.spectrogram), tint: .purple) {
+            togglePanel(.spectrogram)
+        }
+        ToggleButton(title: "Stereo", isOn: isPanelActive(.stereo), tint: .green) {
+            togglePanel(.stereo)
+        }
+    }
+
+    @ViewBuilder
+    private var windowButtons: some View {
+        Menu {
+            ForEach(ScopeTheme.allCases) { theme in
+                Button {
+                    uiState.theme = theme
+                    analyzer.palette = theme.palette
+                } label: {
+                    HStack {
+                        Text(theme.rawValue)
+                        if uiState.theme == theme {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: "paintpalette")
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help("Color Theme (\(uiState.theme.rawValue))")
+
+        Menu {
+            Button("Dock Bottom") { onDock(.bottom) }
+            Button("Dock Top") { onDock(.top) }
+            Button("Dock Left") { onDock(.left) }
+            Button("Dock Right") { onDock(.right) }
+        } label: {
+            Image(systemName: "rectangle.inset.bottomleading.filled")
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help("Dock to Screen Edge")
+
+        Button(action: {
+            uiState.alwaysOnTop.toggle()
+            onToggleAlwaysOnTop(uiState.alwaysOnTop)
+        }) {
+            Image(systemName: uiState.alwaysOnTop ? "pin.fill" : "pin.slash")
+                .foregroundStyle(uiState.alwaysOnTop ? uiState.theme.scopeStroke : .white.opacity(0.45))
+        }
+        .buttonStyle(.borderless)
+        .fixedSize()
+        .help(uiState.alwaysOnTop ? "Always on Top: ON" : "Always on Top: OFF")
+
+        Button(action: onMinimizeToTray) {
+            Image(systemName: "minus.circle")
+        }
+        .buttonStyle(.borderless)
+        .fixedSize()
+        .help("Minimize to Menu Bar")
+
+        Button(action: onQuit) {
+            Image(systemName: "xmark.circle")
+        }
+        .buttonStyle(.borderless)
+        .fixedSize()
+        .help("Quit SoundScope")
     }
 
     private func shouldDisplay(_ panel: PanelKind) -> Bool {
@@ -347,6 +370,8 @@ private struct ToggleButton: View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .lineLimit(1)
+                .fixedSize()
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
                 .background(isOn ? tint.opacity(0.25) : .white.opacity(0.06), in: RoundedRectangle(cornerRadius: 4))
@@ -354,5 +379,6 @@ private struct ToggleButton: View {
                 .foregroundStyle(isOn ? .white : .white.opacity(0.5))
         }
         .buttonStyle(.plain)
+        .fixedSize()
     }
 }
