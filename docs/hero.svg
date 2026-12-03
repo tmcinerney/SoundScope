@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#090b10"/>
+      <stop offset="55%" stop-color="#0e121b"/>
+      <stop offset="100%" stop-color="#0b1520"/>
+    </linearGradient>
+    <linearGradient id="specFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#47d1ff" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#2e6bff" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#47e6f5"/>
+      <stop offset="50%" stop-color="#60a5fa"/>
+      <stop offset="100%" stop-color="#7af29e"/>
+    </linearGradient>
+    <linearGradient id="fallGrad" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#12091c"/>
+      <stop offset="35%" stop-color="#6d1c6b"/>
+      <stop offset="68%" stop-color="#e85d3f"/>
+      <stop offset="92%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#fef08a"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Card frame -->
+  <rect x="0" y="0" width="1200" height="320" rx="18" fill="url(#bg)"/>
+  <rect x="1" y="1" width="1198" height="318" rx="17" fill="none" stroke="#ffffff" stroke-opacity="0.10" stroke-width="1.5"/>
+
+  <!-- Subtle background frequency grid -->
+  <g stroke="#ffffff" stroke-opacity="0.045" stroke-width="1">
+    <line x1="0" y1="80" x2="1200" y2="80"/>
+    <line x1="0" y1="160" x2="1200" y2="160"/>
+    <line x1="0" y1="240" x2="1200" y2="240"/>
+    <line x1="180" y1="0" x2="180" y2="320"/>
+    <line x1="360" y1="0" x2="360" y2="320"/>
+    <line x1="540" y1="0" x2="540" y2="320"/>
+    <line x1="720" y1="0" x2="720" y2="320"/>
+    <line x1="900" y1="0" x2="900" y2="320"/>
+    <line x1="1080" y1="0" x2="1080" y2="320"/>
+  </g>
+
+  <!-- Right-side stylized live meters preview -->
+  <!-- Spectrum background curve -->
+  <path d="M 560 280 L 580 215 Q 615 110 645 145 T 710 120 Q 740 85 765 155 T 830 138 Q 860 112 890 175 T 960 198 Q 1005 182 1045 225 T 1140 258 L 1165 268 L 1165 280 Z"
+        fill="url(#specFill)"/>
+  <path d="M 560 280 L 580 215 Q 615 110 645 145 T 710 120 Q 740 85 765 155 T 830 138 Q 860 112 890 175 T 960 198 Q 1005 182 1045 225 T 1140 258 L 1165 268"
+        fill="none" stroke="#66d2ff" stroke-width="2.4"/>
+
+  <!-- Harmonic comb dashed markers -->
+  <g stroke="#fde047" stroke-opacity="0.35" stroke-dasharray="4 4" stroke-width="1.2">
+    <line x1="635" y1="55" x2="635" y2="280"/>
+    <line x1="735" y1="55" x2="735" y2="280"/>
+    <line x1="798" y1="55" x2="798" y2="280"/>
+    <line x1="848" y1="55" x2="848" y2="280"/>
+    <line x1="888" y1="55" x2="888" y2="280"/>
+  </g>
+
+  <!-- Band header labels -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700" fill="#ffffff" fill-opacity="0.45" text-anchor="middle">
+    <text x="600" y="45">SUB</text>
+    <text x="685" y="45">LOW</text>
+    <text x="765" y="45">LO-MID</text>
+    <text x="855" y="45">MID</text>
+    <text x="945" y="45">HI-MID</text>
+    <text x="1040" y="45">HIGH</text>
+    <text x="1130" y="45">AIR</text>
+  </g>
+
+  <!-- Pitch-locked waveform overlay -->
+  <path d="M 560 185 C 585 105, 615 105, 640 185 C 665 265, 695 265, 720 185 C 745 105, 775 105, 800 185 C 825 265, 855 265, 880 185"
+        fill="none" stroke="#47e6f5" stroke-width="2.5" stroke-opacity="0.9"/>
+
+  <!-- Vectorscope mini badge -->
+  <g transform="translate(1065, 130)">
+    <circle cx="0" cy="0" r="54" fill="#090c12" fill-opacity="0.75" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2"/>
+    <line x1="0" y1="-54" x2="0" y2="54" stroke="#ffffff" stroke-opacity="0.10"/>
+    <line x1="-54" y1="0" x2="54" y2="0" stroke="#ffffff" stroke-opacity="0.10"/>
+    <ellipse cx="0" cy="0" rx="22" ry="42" transform="rotate(-14)" fill="none" stroke="#7af29e" stroke-width="1.8" stroke-opacity="0.85"/>
+    <ellipse cx="0" cy="0" rx="14" ry="30" transform="rotate(18)" fill="none" stroke="#7af29e" stroke-width="1.2" stroke-opacity="0.5"/>
+  </g>
+
+  <!-- Left-side Title & Pills -->
+  <g transform="translate(56, 62)">
+    <!-- Accent badge -->
+    <rect x="0" y="0" width="168" height="24" rx="12" fill="#47e6f5" fill-opacity="0.12" stroke="#47e6f5" stroke-opacity="0.45"/>
+    <circle cx="15" cy="12" r="4" fill="#7af29e"/>
+    <text x="27" y="16" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" fill="#a5f3fc">macOS 14.2+ · AUv2</text>
+
+    <!-- Main title -->
+    <text x="0" y="88" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif" font-size="60" font-weight="800" letter-spacing="-1.5" fill="#ffffff">Sound<tspan fill="url(#accent)">Scope</tspan></text>
+
+    <!-- Subtitle -->
+    <text x="2" y="124" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="18" fill="#cbd5e1">Always-visible floating audio visualizer bar &amp; zero-latency DAW send plugin</text>
+
+    <!-- Feature chips -->
+    <g transform="translate(0, 152)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600">
+      <rect x="0" y="0" width="132" height="28" rx="6" fill="#ffffff" fill-opacity="0.06" stroke="#47e6f5" stroke-opacity="0.35"/>
+      <text x="66" y="18" fill="#e2e8f0" text-anchor="middle">Pitch-Lock Scope</text>
+
+      <rect x="142" y="0" width="124" height="28" rx="6" fill="#ffffff" fill-opacity="0.06" stroke="#60a5fa" stroke-opacity="0.35"/>
+      <text x="204" y="18" fill="#e2e8f0" text-anchor="middle">8192-pt FFT</text>
+
+      <rect x="276" y="0" width="118" height="28" rx="6" fill="#ffffff" fill-opacity="0.06" stroke="#c084fc" stroke-opacity="0.35"/>
+      <text x="335" y="18" fill="#e2e8f0" text-anchor="middle">Spectrogram</text>
+
+      <rect x="404" y="0" width="112" height="28" rx="6" fill="#ffffff" fill-opacity="0.06" stroke="#7af29e" stroke-opacity="0.35"/>
+      <text x="460" y="18" fill="#e2e8f0" text-anchor="middle">Vectorscope</text>
+    </g>
+  </g>
+</svg>
