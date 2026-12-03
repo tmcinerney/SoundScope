@@ -54,7 +54,7 @@ final class AudioEngine: ObservableObject {
     private var ipcShm: UnsafeMutablePointer<SoundScopeSharedMemory>?
     private var testSampleIndex: Int = 0
 
-    private let ioQueue = DispatchQueue(label: "com.personal.SoundScope.audio", qos: .userInteractive)
+    private let ioQueue = DispatchQueue(label: "sh.trav.soundscope.audio", qos: .userInteractive)
 
     init() {
         ipcShm = soundscope_ipc_open()
@@ -306,7 +306,7 @@ final class AudioEngine: ObservableObject {
             sampleRate = streamDesc.mSampleRate
         }
 
-        let aggUID = "com.personal.SoundScope.agg.\(UUID().uuidString)"
+        let aggUID = "sh.trav.soundscope.agg.\(UUID().uuidString)"
         let tapEntry: [String: Any] = [
             kAudioSubTapUIDKey: tapDesc.uuid.uuidString,
             kAudioSubTapDriftCompensationKey: true

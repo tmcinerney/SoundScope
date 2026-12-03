@@ -7,15 +7,15 @@
     <key>CFBundleExecutable</key>
     <string>SoundScope</string>
     <key>CFBundleIdentifier</key>
-    <string>com.personal.SoundScope</string>
+    <string>sh.trav.soundscope</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
     <string>SoundScope</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.2.1</string>
+    <string>0.2.2</string>
     <key>CFBundleVersion</key>
-    <string>2</string>
+    <string>3</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.2</string>
     <key>NSHighResolutionCapable</key>
