@@ -54,8 +54,8 @@ Installs both **`SoundScope.app`** (to `/Applications`) and **`SoundScopeSend.co
 |---|---|---|
 | **Scope** | Waveforms, saturation/clipping, FM/PWM, kick–sub phase | Low-passed Schmitt trigger with sub-sample interpolation, fundamental pitch-lock + note/Hz readout (`A2 · 110.0 Hz`), noise-gated auto-gain |
 | **Spectrum** | Filter slopes, resonance, EQ balance, harmonic structure | 8192-pt Hann `vDSP` FFT with interpolated bass curve, named bands (`SUB · LOW · LO-MID · MID · HI-MID · HIGH · AIR`), peak hold, toggleable **Harmonic Comb** ($f_0 \dots 8f_0$), and **Freeze / Ghost** trace to reverse-engineer references |
-| **Spectrogram** | Envelopes, transients, kick pitch drops, filter sweeps | Scrolling real-time waterfall with 256-entry precomputed color LUTs |
-| **Stereo** | Unison width, panning, mono compatibility | 45° M/S Lissajous vectorscope, $-1 \dots +1$ phase correlation dot (red below 0 warns of mono cancellation), true dBFS L/R peak bars |
+| **Spectrogram** | Envelopes, transients, kick pitch drops, filter sweeps | **Metal GPU ring-texture shader** scrolling 512 bytes/frame with 256-entry precomputed color LUTs |
+| **Stereo & LUFS** | Unison width, panning, mono compatibility, loudness | 45° M/S Lissajous vectorscope with phosphor bloom, **ITU-R BS.1770 Momentary & Short-Term LUFS**, $-1 \dots +1$ phase correlation dot, and true dBFS L/R peak bars |
 
 ---
 
@@ -89,8 +89,8 @@ flowchart LR
     Sys["macOS System / Per-App Audio"] -->|"Core Audio Process Tap<br/>(macOS 14.2+)"| Engine
     HW["Audio Interface / Standalone MPC"] -->|"Core Audio Input"| Engine
     Engine --> RB["Lock-Free Stereo RingBuffer"]
-    RB --> DSP["AudioAnalyzer (Accelerate / vDSP)<br/>8192-pt FFT · Pitch Lock · Stereo"]
-    DSP --> UI["Floating NSPanel (60 fps)<br/>Scope · Spectrum · Spectrogram · Stereo"]
+    RB --> DSP["AudioAnalyzer (Accelerate / vDSP)<br/>8192-pt FFT · Pitch Lock · BS.1770 LUFS"]
+    DSP --> UI["Floating NSPanel + Metal GPU (60 fps)<br/>Scope · Spectrum · Spectrogram · Stereo"]
 ```
 
 ---
@@ -112,12 +112,12 @@ auval -v aufx SScp TMcn
 swift run -c release SoundScopeVerify
 
 # Package a distributable .dmg (ad-hoc signed by default)
-./scripts/package-release.sh 0.2.0
+./scripts/package-release.sh 0.3.0
 
 # Optional: Developer ID signed + notarized .dmg
-CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
-NOTARY_PROFILE="notarytool-profile" \
-./scripts/package-release.sh 0.2.0
+CODESIGN_IDENTITY="Developer ID Application" \
+NOTARY_PROFILE="SoundScope-Notary" \
+./scripts/package-release.sh 0.3.0
 ```
 
 ---
