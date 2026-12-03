@@ -494,32 +494,42 @@ public final class AudioAnalyzer {
         return String(format: "%@%d · %.1f Hz", note, octave, hz)
     }
 
-    private static func buildLUT(_ palette: SpectrogramPalette) -> [(UInt8, UInt8, UInt8)] {
-        (0..<256).map { i in
-            let t = Float(i) / 255.0
-            switch palette {
-            case .magma:
-                return magmaColor(t)
-            case .phosphor:
-                let r = UInt8(min(255, max(0, pow(t, 2.2) * 190)))
-                let g = UInt8(min(255, max(0, pow(t, 0.85) * 255)))
-                let b = UInt8(min(255, max(0, pow(t, 1.8) * 140)))
-                return (r, g, b)
-            case .amber:
-                let r = UInt8(min(255, max(0, pow(t, 0.75) * 255)))
-                let g = UInt8(min(255, max(0, pow(t, 1.35) * 195)))
-                let b = UInt8(min(255, max(0, pow(t, 2.6) * 80)))
-                return (r, g, b)
-            case .synthwave:
-                let r = UInt8(min(255, max(0, t < 0.5 ? (t * 2 * 180) : (180 + (t - 0.5) * 2 * 75))))
-                let g = UInt8(min(255, max(0, t < 0.6 ? (t * 60) : (36 + (t - 0.6) * 2.5 * 215))))
-                let b = UInt8(min(255, max(0, 28 + sin(t * Float.pi) * 220)))
-                return (r, g, b)
-            case .mono:
-                let v = UInt8(min(255, max(0, pow(t, 0.9) * 245)))
-                return (v, v, v)
-            }
+    private static func clampByte(_ x: Float) -> UInt8 {
+        UInt8(min(255.0, max(0.0, x)))
+    }
+
+    private static func paletteColor(_ palette: SpectrogramPalette, _ t: Float) -> (UInt8, UInt8, UInt8) {
+        switch palette {
+        case .magma:
+            return magmaColor(t)
+        case .phosphor:
+            let r = clampByte(powf(t, 2.2) * 190.0)
+            let g = clampByte(powf(t, 0.85) * 255.0)
+            let b = clampByte(powf(t, 1.8) * 140.0)
+            return (r, g, b)
+        case .amber:
+            let r = clampByte(powf(t, 0.75) * 255.0)
+            let g = clampByte(powf(t, 1.35) * 195.0)
+            let b = clampByte(powf(t, 2.6) * 80.0)
+            return (r, g, b)
+        case .synthwave:
+            let rf: Float = t < 0.5 ? (t * 360.0) : (180.0 + (t - 0.5) * 150.0)
+            let gf: Float = t < 0.6 ? (t * 60.0) : (36.0 + (t - 0.6) * 537.5)
+            let bf: Float = 28.0 + sinf(t * Float.pi) * 220.0
+            return (clampByte(rf), clampByte(gf), clampByte(bf))
+        case .mono:
+            let v = clampByte(powf(t, 0.9) * 245.0)
+            return (v, v, v)
         }
+    }
+
+    private static func buildLUT(_ palette: SpectrogramPalette) -> [(UInt8, UInt8, UInt8)] {
+        var lut: [(UInt8, UInt8, UInt8)] = []
+        lut.reserveCapacity(256)
+        for i in 0..<256 {
+            lut.append(paletteColor(palette, Float(i) / 255.0))
+        }
+        return lut
     }
 
     private static func magmaColor(_ t: Float) -> (UInt8, UInt8, UInt8) {
