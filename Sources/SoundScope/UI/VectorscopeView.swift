@@ -16,44 +16,7 @@ struct VectorscopeView: View {
         HStack(spacing: 6) {
             VStack(spacing: 3) {
                 ZStack(alignment: .topLeading) {
-                    Canvas { ctx, size in
-                        let cx = size.width * 0.5
-                        let cy = size.height * 0.5
-                        let r = min(cx, cy) * 0.86
-
-                        var axes = Path()
-                        axes.move(to: CGPoint(x: cx, y: cy - r))
-                        axes.addLine(to: CGPoint(x: cx, y: cy + r))
-                        axes.move(to: CGPoint(x: cx - r, y: cy))
-                        axes.addLine(to: CGPoint(x: cx + r, y: cy))
-                        ctx.stroke(axes, with: .color(.white.opacity(0.10)), lineWidth: 1)
-
-                        let circle = Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2))
-                        ctx.stroke(circle, with: .color(.white.opacity(0.08)), lineWidth: 1)
-
-                        var trace = Path()
-                        for (idx, pt) in points.enumerated() {
-                            let px: CGFloat
-                            let py: CGFloat
-                            if xyMode {
-                                px = CGFloat(pt.0)
-                                py = CGFloat(pt.1)
-                            } else {
-                                px = CGFloat((pt.1 - pt.0) * 0.707)
-                                py = CGFloat((pt.0 + pt.1) * 0.707)
-                            }
-                            let x = cx + max(-1, min(1, px)) * r
-                            let y = cy - max(-1, min(1, py)) * r
-                            if idx == 0 {
-                                trace.move(to: CGPoint(x: x, y: y))
-                            } else {
-                                trace.addLine(to: CGPoint(x: x, y: y))
-                            }
-                        }
-                        // Phosphor bloom + crisp core
-                        ctx.stroke(trace, with: .color(theme.stereoStroke.opacity(0.24)), lineWidth: 3.2)
-                        ctx.stroke(trace, with: .color(theme.stereoStroke.opacity(0.90)), lineWidth: 1.15)
-                    }
+                    MetalVectorscopeView(points: points, xyMode: xyMode, theme: theme)
 
                     HStack {
                         Text(isSoloed ? (xyMode ? "XY · SOLO" : "STEREO · SOLO") : (xyMode ? "XY" : "STEREO"))
