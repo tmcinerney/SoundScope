@@ -517,7 +517,7 @@ public final class AudioAnalyzer {
     }
 
     private func computeStereoMetrics() -> ([(Float, Float)], Float, Float, Float) {
-        let count = 512
+        let count = 1024
         let start = fftSize - count
         var sumLR: Float = 0
         var sumLL: Float = 0
@@ -526,7 +526,7 @@ public final class AudioAnalyzer {
         var maxR: Float = 0
 
         var points: [(Float, Float)] = []
-        points.reserveCapacity(256)
+        points.reserveCapacity(count)
 
         for i in 0..<count {
             let l = leftBuf[start + i]
@@ -538,11 +538,9 @@ public final class AudioAnalyzer {
             let ar = abs(r)
             if al > maxL { maxL = al }
             if ar > maxR { maxR = ar }
-            if i % 2 == 0 {
-                let gl = max(-1.0, min(1.0, l * displayGain))
-                let gr = max(-1.0, min(1.0, r * displayGain))
-                points.append((gl, gr))
-            }
+            let gl = max(-1.0, min(1.0, l * displayGain))
+            let gr = max(-1.0, min(1.0, r * displayGain))
+            points.append((gl, gr))
         }
 
         let corrRaw: Float

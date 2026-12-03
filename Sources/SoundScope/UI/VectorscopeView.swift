@@ -9,6 +9,8 @@ struct VectorscopeView: View {
     let lufsShortTerm: Float
     let theme: ScopeTheme
     let isSoloed: Bool
+    let xyMode: Bool
+    let onToggleXY: () -> Void
 
     var body: some View {
         HStack(spacing: 6) {
@@ -31,10 +33,17 @@ struct VectorscopeView: View {
 
                         var trace = Path()
                         for (idx, pt) in points.enumerated() {
-                            let side = CGFloat((pt.1 - pt.0) * 0.707)
-                            let mid = CGFloat((pt.0 + pt.1) * 0.707)
-                            let x = cx + max(-1, min(1, side)) * r
-                            let y = cy - max(-1, min(1, mid)) * r
+                            let px: CGFloat
+                            let py: CGFloat
+                            if xyMode {
+                                px = CGFloat(pt.0)
+                                py = CGFloat(pt.1)
+                            } else {
+                                px = CGFloat((pt.1 - pt.0) * 0.707)
+                                py = CGFloat((pt.0 + pt.1) * 0.707)
+                            }
+                            let x = cx + max(-1, min(1, px)) * r
+                            let y = cy - max(-1, min(1, py)) * r
                             if idx == 0 {
                                 trace.move(to: CGPoint(x: x, y: y))
                             } else {
@@ -43,13 +52,26 @@ struct VectorscopeView: View {
                         }
                         // Phosphor bloom + crisp core
                         ctx.stroke(trace, with: .color(theme.stereoStroke.opacity(0.24)), lineWidth: 3.2)
-                        ctx.stroke(trace, with: .color(theme.stereoStroke.opacity(0.90)), lineWidth: 1.2)
+                        ctx.stroke(trace, with: .color(theme.stereoStroke.opacity(0.90)), lineWidth: 1.15)
                     }
 
-                    Text(isSoloed ? "STEREO · SOLO" : "STEREO")
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.55))
-                        .padding(5)
+                    HStack {
+                        Text(isSoloed ? (xyMode ? "XY · SOLO" : "STEREO · SOLO") : (xyMode ? "XY" : "STEREO"))
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .foregroundStyle(.white.opacity(0.55))
+                        Spacer()
+                        Button(action: onToggleXY) {
+                            Text(xyMode ? "XY" : "M/S")
+                                .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1.5)
+                                .background(xyMode ? theme.stereoStroke.opacity(0.28) : .white.opacity(0.08), in: RoundedRectangle(cornerRadius: 3))
+                                .foregroundStyle(xyMode ? theme.stereoStroke : .white.opacity(0.65))
+                        }
+                        .buttonStyle(.plain)
+                        .help("Toggle M/S Mixing Vectorscope vs Raw XY Oscilloscope Mode")
+                    }
+                    .padding(5)
                 }
 
                 // Compact Momentary & Short-Term LUFS readout

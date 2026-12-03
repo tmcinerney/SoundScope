@@ -22,6 +22,7 @@ final class ScopeUIState: ObservableObject {
     @Published var showSpectrum = true
     @Published var showSpectrogram = true
     @Published var showStereo = true
+    @Published var xyMode = false
     @Published var soloPanel: PanelKind? = nil
     @Published var alwaysOnTop: Bool {
         didSet { UserDefaults.standard.set(alwaysOnTop, forKey: "SoundScope.alwaysOnTop") }
@@ -358,7 +359,9 @@ struct ScopeBarView: View {
             lufsMomentary: snap.lufsMomentary,
             lufsShortTerm: snap.lufsShortTerm,
             theme: uiState.theme,
-            isSoloed: uiState.soloPanel == .stereo
+            isSoloed: uiState.soloPanel == .stereo,
+            xyMode: uiState.xyMode,
+            onToggleXY: { uiState.xyMode.toggle() }
         )
         .onTapGesture(count: 2) { uiState.toggleSolo(.stereo) }
     }
