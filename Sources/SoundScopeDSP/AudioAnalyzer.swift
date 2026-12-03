@@ -20,8 +20,11 @@ public struct AnalyzerSnapshot {
     public var correlation: Float            // -1..+1
     public var peakLeftDB: Float             // -84..0 dB
     public var peakRightDB: Float            // -84..0 dB
+    public var lufsMomentary: Float          // -70..0 LUFS (400 ms)
+    public var lufsShortTerm: Float          // -70..0 LUFS (3.0 s)
     public var detectedHz: Float?            // fundamental frequency
     public var detectedNote: String?         // e.g. "F#1 · 46.2 Hz"
+    public var spectrogramColumn: [UInt8]    // 128 * 4 RGBA bytes for GPU ring texture
     public var spectrogramImage: CGImage?
 }
 
@@ -43,12 +46,13 @@ public final class AudioAnalyzer {
     }
 
     // Spectrogram dimensions & precomputed 256-color RGBA LUT
+    public let specHeight = 128
+    public var renderCPUSpectrogram: Bool
     private let specWidth = 220
-    private let specHeight = 128
     private var specPixels: [UInt8]
+    private var specColumn: [UInt8]
     private var specColorSpace = CGColorSpaceCreateDeviceRGB()
     private var colorLUT: [(UInt8, UInt8, UInt8)]
-
     // FFT state
     private let log2n: vDSP_Length
     private let fftSetup: FFTSetup
@@ -80,12 +84,19 @@ public final class AudioAnalyzer {
     private var pitchHoldFrames: Int = 0
     private var smoothedScopeWindow: Float = 960.0
 
+    // ITU-R BS.1770 K-weighted loudness history (60 fps blocks: 24 = 400ms, 180 = 3.0s)
+    private var lufsRing = [Float](repeating: 0, count: 180)
+    private var lufsRingIdx: Int = 0
+    private var lufsRingCount: Int = 0
+    private var lufsMomentary: Float = -70.0
+    private var lufsShortTerm: Float = -70.0
+
     private static let noteNames = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
-    public init(palette: SpectrogramPalette = .magma) {
+    public init(palette: SpectrogramPalette = .magma, renderCPUSpectrogram: Bool = false) {
         self.palette = palette
+        self.renderCPUSpectrogram = renderCPUSpectrogram
         self.colorLUT = Self.buildLUT(palette)
-
         log2n = vDSP_Length(log2(Double(fftSize)))
         fftSetup = vDSP_create_fftsetup(log2n, FFTRadix(kFFTRadix2))!
         window = [Float](repeating: 0, count: fftSize)
@@ -105,6 +116,7 @@ public final class AudioAnalyzer {
         peakHold = [Float](repeating: 0, count: spectrumBins)
         lastScope = [Float](repeating: 0, count: scopePoints)
         specPixels = [UInt8](repeating: 0, count: specWidth * specHeight * 4)
+        specColumn = [UInt8](repeating: 255, count: specHeight * 4)
         for i in stride(from: 3, to: specPixels.count, by: 4) {
             specPixels[i] = 255
         }
@@ -147,11 +159,12 @@ public final class AudioAnalyzer {
         let scope = extractPitchLockedScope(hz: detectedHz, sampleRate: Float(sampleRate))
         lastScope = scope
 
-        // 3. Spectrogram column scroll
+        // 3. Spectrogram column (always built for GPU; CPU CGImage only when requested)
         let specImg = updateSpectrogram()
 
-        // 4. Stereo vectorscope, correlation, peak meters
+        // 4. Stereo vectorscope, correlation, peak meters, and BS.1770 LUFS
         let (vecPts, corr, pL, pR) = computeStereoMetrics()
+        computeLUFS()
 
         return AnalyzerSnapshot(
             spectrum: smoothedSpectrum,
@@ -163,8 +176,11 @@ public final class AudioAnalyzer {
             correlation: corr,
             peakLeftDB: pL,
             peakRightDB: pR,
+            lufsMomentary: lufsMomentary,
+            lufsShortTerm: lufsShortTerm,
             detectedHz: detectedHz,
             detectedNote: noteStr,
+            spectrogramColumn: specColumn,
             spectrogramImage: specImg
         )
     }
@@ -404,6 +420,20 @@ public final class AudioAnalyzer {
     }
 
     private func updateSpectrogram() -> CGImage? {
+        // Build 1x128 RGBA column (y=0 is top = high freq) for Metal GPU ring texture
+        for y in 0..<specHeight {
+            let binIdx = min(spectrumBins - 1, Int(Float(specHeight - 1 - y) / Float(specHeight) * Float(spectrumBins)))
+            let lutIdx = max(0, min(255, Int(smoothedSpectrum[binIdx] * 255.0)))
+            let (r, g, b) = colorLUT[lutIdx]
+            let cOff = y * 4
+            specColumn[cOff] = r
+            specColumn[cOff + 1] = g
+            specColumn[cOff + 2] = b
+            specColumn[cOff + 3] = 255
+        }
+
+        guard renderCPUSpectrogram else { return nil }
+
         let rowBytes = specWidth * 4
         specPixels.withUnsafeMutableBytes { raw in
             guard let basePtr = raw.baseAddress else { return }
@@ -415,13 +445,11 @@ public final class AudioAnalyzer {
 
         let x = specWidth - 1
         for y in 0..<specHeight {
-            let binIdx = min(spectrumBins - 1, Int(Float(specHeight - 1 - y) / Float(specHeight) * Float(spectrumBins)))
-            let lutIdx = max(0, min(255, Int(smoothedSpectrum[binIdx] * 255.0)))
-            let (r, g, b) = colorLUT[lutIdx]
+            let cOff = y * 4
             let offset = (y * specWidth + x) * 4
-            specPixels[offset] = r
-            specPixels[offset + 1] = g
-            specPixels[offset + 2] = b
+            specPixels[offset] = specColumn[cOff]
+            specPixels[offset + 1] = specColumn[cOff + 1]
+            specPixels[offset + 2] = specColumn[cOff + 2]
             specPixels[offset + 3] = 255
         }
 
@@ -440,6 +468,52 @@ public final class AudioAnalyzer {
             shouldInterpolate: true,
             intent: .defaultIntent
         )
+    }
+
+    /// ITU-R BS.1770-4 K-weighted Momentary (400 ms) and Short-Term (3.0 s) LUFS.
+    private func computeLUFS() {
+        let count = 768 // ~16 ms at 48 kHz
+        let start = fftSize - count
+
+        let b10: Float = 1.53512485958697, b11: Float = -2.69169618940638, b12: Float = 1.19839281085285
+        let a11: Float = -1.69065929318241, a12: Float = 0.73248077421585
+        let a21: Float = -1.99004745483398, a22: Float = 0.99007225036621
+
+        func kWeightedMeanSquare(_ buf: [Float]) -> Float {
+            var x1: Float = 0, x2: Float = 0, y1: Float = 0, y2: Float = 0
+            var u1: Float = 0, u2: Float = 0, v1: Float = 0, v2: Float = 0
+            var sumSq: Float = 0
+            for i in start..<fftSize {
+                let x = buf[i]
+                let y = b10 * x + b11 * x1 + b12 * x2 - a11 * y1 - a12 * y2
+                x2 = x1; x1 = x; y2 = y1; y1 = y
+                let v = y - 2.0 * u1 + u2 - a21 * v1 - a22 * v2
+                u2 = u1; u1 = y; v2 = v1; v1 = v
+                sumSq += v * v
+            }
+            return sumSq / Float(count)
+        }
+
+        let blockEnergy = kWeightedMeanSquare(leftBuf) + kWeightedMeanSquare(rightBuf)
+        lufsRing[lufsRingIdx] = blockEnergy
+        lufsRingIdx = (lufsRingIdx + 1) % lufsRing.count
+        if lufsRingCount < lufsRing.count { lufsRingCount += 1 }
+
+        let momN = min(24, lufsRingCount)
+        var momSum: Float = 0
+        for k in 0..<momN {
+            let idx = (lufsRingIdx - 1 - k + lufsRing.count) % lufsRing.count
+            momSum += lufsRing[idx]
+        }
+        let momMean = momSum / Float(max(1, momN))
+        lufsMomentary = momMean > 1e-10 ? max(-70.0, -0.691 + 10.0 * log10(momMean)) : -70.0
+
+        var stSum: Float = 0
+        for k in 0..<lufsRingCount {
+            stSum += lufsRing[k]
+        }
+        let stMean = stSum / Float(max(1, lufsRingCount))
+        lufsShortTerm = stMean > 1e-10 ? max(-70.0, -0.691 + 10.0 * log10(stMean)) : -70.0
     }
 
     private func computeStereoMetrics() -> ([(Float, Float)], Float, Float, Float) {

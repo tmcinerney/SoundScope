@@ -150,6 +150,17 @@ do {
     }
 }
 
+// 7. ITU-R BS.1770 K-Weighted LUFS Loudness (1 kHz stereo sine @ -12 dBFS peak -> ~-12.7 LUFS)
+do {
+    let snap = runSignal(settleFrames: 28) { i in
+        let s = 0.25 * sin(2 * Float.pi * 1000.0 * Float(i) / 48000.0)
+        return (s, s)
+    }
+    expect(abs(snap.lufsMomentary - (-12.7)) <= 0.8, "BS.1770 Momentary LUFS accurate (\(String(format: "%.1f", snap.lufsMomentary)) LUFS)")
+    expect(abs(snap.lufsShortTerm - (-12.7)) <= 0.8, "BS.1770 Short-Term LUFS accurate (\(String(format: "%.1f", snap.lufsShortTerm)) LUFS)")
+    expect(snap.spectrogramColumn.count == 128 * 4, "GPU spectrogram column is 128x4 RGBA bytes")
+}
+
 if failures > 0 {
     print("FAILED: \(failures) assertion(s)")
     exit(1)

@@ -340,6 +340,7 @@ struct ScopeBarView: View {
 
     private func spectrogramPanel(_ snap: AnalyzerSnapshot) -> some View {
         SpectrogramView(
+            column: snap.spectrogramColumn,
             image: snap.spectrogramImage,
             theme: uiState.theme,
             isSoloed: uiState.soloPanel == .spectrogram
@@ -353,6 +354,8 @@ struct ScopeBarView: View {
             correlation: snap.correlation,
             peakLeftDB: snap.peakLeftDB,
             peakRightDB: snap.peakRightDB,
+            lufsMomentary: snap.lufsMomentary,
+            lufsShortTerm: snap.lufsShortTerm,
             theme: uiState.theme,
             isSoloed: uiState.soloPanel == .stereo
         )

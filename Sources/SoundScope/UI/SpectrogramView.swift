@@ -1,13 +1,16 @@
 import SwiftUI
 
 struct SpectrogramView: View {
+    let column: [UInt8]
     let image: CGImage?
     let theme: ScopeTheme
     let isSoloed: Bool
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            if let img = image {
+            if !column.isEmpty && image == nil {
+                MetalSpectrogramView(column: column)
+            } else if let img = image {
                 Image(decorative: img, scale: 1.0)
                     .resizable()
                     .interpolation(.medium)

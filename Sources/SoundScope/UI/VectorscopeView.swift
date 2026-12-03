@@ -5,17 +5,19 @@ struct VectorscopeView: View {
     let correlation: Float
     let peakLeftDB: Float
     let peakRightDB: Float
+    let lufsMomentary: Float
+    let lufsShortTerm: Float
     let theme: ScopeTheme
     let isSoloed: Bool
 
     var body: some View {
         HStack(spacing: 6) {
-            VStack(spacing: 4) {
+            VStack(spacing: 3) {
                 ZStack(alignment: .topLeading) {
                     Canvas { ctx, size in
                         let cx = size.width * 0.5
                         let cy = size.height * 0.5
-                        let r = min(cx, cy) * 0.88
+                        let r = min(cx, cy) * 0.86
 
                         var axes = Path()
                         axes.move(to: CGPoint(x: cx, y: cy - r))
@@ -39,7 +41,9 @@ struct VectorscopeView: View {
                                 trace.addLine(to: CGPoint(x: x, y: y))
                             }
                         }
-                        ctx.stroke(trace, with: .color(theme.stereoStroke.opacity(0.85)), lineWidth: 1.2)
+                        // Phosphor bloom + crisp core
+                        ctx.stroke(trace, with: .color(theme.stereoStroke.opacity(0.24)), lineWidth: 3.2)
+                        ctx.stroke(trace, with: .color(theme.stereoStroke.opacity(0.90)), lineWidth: 1.2)
                     }
 
                     Text(isSoloed ? "STEREO · SOLO" : "STEREO")
@@ -48,6 +52,17 @@ struct VectorscopeView: View {
                         .padding(5)
                 }
 
+                // Compact Momentary & Short-Term LUFS readout
+                HStack(spacing: 6) {
+                    Text(lufsMomentary <= -69.5 ? "M -∞" : String(format: "M %.1f", lufsMomentary))
+                        .foregroundStyle(.white.opacity(0.75))
+                    Text(lufsShortTerm <= -69.5 ? "S -∞" : String(format: "S %.1f", lufsShortTerm))
+                        .foregroundStyle(theme.stereoStroke.opacity(0.9))
+                }
+                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                .lineLimit(1)
+
+                // Phase correlation bar (-1..+1)
                 GeometryReader { geo in
                     let w = geo.size.width
                     let norm = CGFloat((correlation + 1.0) * 0.5)
