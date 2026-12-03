@@ -163,6 +163,7 @@ struct ScopeBarView: View {
                 }
             }
         }
+        .ignoresSafeArea(.container, edges: .top)
         .preferredColorScheme(.dark)
     }
 
