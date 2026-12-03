@@ -27,17 +27,13 @@ Installs both **`SoundScope.app`** (to `/Applications`) and **`SoundScopeSend.co
 
 ### Manual Download
 
-1. Download the latest **`SoundScope-*-macOS.dmg`** from [**GitHub Releases**](https://github.com/tmcinerney/SoundScope/releases/latest).
+1. Download the latest signed & notarized **`SoundScope-*-macOS.dmg`** from [**GitHub Releases**](https://github.com/tmcinerney/SoundScope/releases/latest).
 2. Open the `.dmg` and drag **`SoundScope.app`** into `/Applications`.
 3. *(Optional, for per-track DAW metering)* Copy **`SoundScopeSend.component`** into:
    ```
    ~/Library/Audio/Plug-Ins/Components/
    ```
-4. **First-launch Gatekeeper note:** CI releases are ad-hoc signed (no paid Apple Developer notarization yet). If macOS warns that the app cannot be verified, clear the quarantine flag once:
-   ```bash
-   xattr -dr com.apple.quarantine /Applications/SoundScope.app ~/Library/Audio/Plug-Ins/Components/SoundScopeSend.component
-   ```
-5. Launch **SoundScope**. When prompted, allow **System Audio Recording Only** (*System Settings → Privacy & Security → Screen & System Audio Recording*) to tap system or per-app audio directly.
+4. Launch **SoundScope**. When prompted, allow **System Audio Recording Only** (*System Settings → Privacy & Security → Screen & System Audio Recording*) to tap system or per-app audio directly.
 
 ---
 
