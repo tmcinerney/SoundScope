@@ -1,0 +1,68 @@
+name: Build & Release macOS Binaries
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    name: Build, Verify & Package (macOS arm64)
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run DSP & IPC Verification Suite
+        run: swift run -c release SoundScopeVerify
+
+      - name: Determine Version
+        id: version
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            echo "ver=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "ver=0.2.0-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build App, AUv2 Plugin, and DMG
+        run: ./scripts/package-release.sh "${{ steps.version.outputs.ver }}"
+
+      - name: Validate Audio Unit with Apple auval
+        run: |
+          sleep 1
+          auval -v aufx SScp TMcn
+
+      - name: Upload DMG Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SoundScope-${{ steps.version.outputs.ver }}-macOS-arm64
+          path: build/release-${{ steps.version.outputs.ver }}/*.dmg
+
+      - name: Publish GitHub Release (on tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/release-${{ steps.version.outputs.ver }}/*.dmg
+          generate_release_notes: true
+          body: |
+            ## SoundScope ${{ github.ref_name }} (macOS Apple Silicon)
+
+            Includes:
+            - **SoundScope.app** — floating audio visualizer bar (macOS 14.2+)
+            - **SoundScopeSend.component** — zero-latency AUv2 send plugin for Ableton Live & MPC Desktop
+
+            ### Install
+            1. Open the `.dmg` and drag **SoundScope.app** to `/Applications`.
+            2. Copy **SoundScopeSend.component** into `~/Library/Audio/Plug-Ins/Components/` and restart your DAW.
+            3. Since CI builds are ad-hoc signed, if macOS Gatekeeper blocks first launch, run once in Terminal:
+               ```bash
+               xattr -dr com.apple.quarantine /Applications/SoundScope.app ~/Library/Audio/Plug-Ins/Components/SoundScopeSend.component
+               ```

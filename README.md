@@ -3,6 +3,12 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/tmcinerney/SoundScope/actions/workflows/ci-release.yml"><img src="https://github.com/tmcinerney/SoundScope/actions/workflows/ci-release.yml/badge.svg" alt="Build & Release" /></a>
+  <a href="https://github.com/tmcinerney/SoundScope/releases"><img src="https://img.shields.io/github/v/release/tmcinerney/SoundScope?label=Download&color=38bdf8" alt="Latest Release" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-7af29e.svg" alt="MIT License" /></a>
+</p>
+
+<p align="center">
   <img src="docs/screenshot-bar.png" alt="SoundScope horizontal bar in Studio Cyan theme showing pitch-locked scope, gFractor-style spectrum with harmonic comb and ghost trace, scrolling spectrogram, and stereo vectorscope" width="100%" />
 </p>
 
@@ -56,7 +62,9 @@ flowchart LR
 
 ---
 
-## Build & Install
+## Download or Build
+
+Download the latest `.dmg` (contains both `SoundScope.app` and `SoundScopeSend.component`) from [**GitHub Releases**](https://github.com/tmcinerney/SoundScope/releases), or build from source below.
 
 Requires **macOS 14.2+** (Apple Silicon) and Xcode Command Line Tools (`swift`, `clang++`).
 
@@ -96,3 +104,9 @@ CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
 NOTARY_PROFILE="notarytool-profile" \
 ./scripts/package-release.sh 0.2.0
 ```
+
+---
+
+## License
+
+[MIT](LICENSE)
