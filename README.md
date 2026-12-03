@@ -19,6 +19,13 @@ Stays pinned above your DAW without stealing keyboard or MIDI focus — no more 
 ---
 
 ## Quick Install (macOS 14.2+, Apple Silicon)
+### Homebrew (recommended)
+```bash
+brew install --cask tmcinerney/tap/soundscope
+```
+Installs both **`SoundScope.app`** (to `/Applications`) and **`SoundScopeSend.component`** (to `~/Library/Audio/Plug-Ins/Components/`).
+
+### Manual Download
 
 1. Download the latest **`SoundScope-*-macOS.dmg`** from [**GitHub Releases**](https://github.com/tmcinerney/SoundScope/releases/latest).
 2. Open the `.dmg` and drag **`SoundScope.app`** into `/Applications`.
