@@ -52,10 +52,10 @@ Installs both **`SoundScope.app`** (to `/Applications`) and **`SoundScopeSend.co
 
 | Meter | What It Teaches | Key Features |
 |---|---|---|
-| **Scope** | Waveforms, saturation/clipping, FM/PWM, kick–sub phase | Low-passed Schmitt trigger with sub-sample interpolation, fundamental pitch-lock + note/Hz readout (`A2 · 110.0 Hz`), noise-gated auto-gain |
-| **Spectrum** | Filter slopes, resonance, EQ balance, harmonic structure | 8192-pt Hann `vDSP` FFT with interpolated bass curve, named bands (`SUB · LOW · LO-MID · MID · HI-MID · HIGH · AIR`), peak hold, toggleable **Harmonic Comb** ($f_0 \dots 8f_0$), and **Freeze / Ghost** trace to reverse-engineer references |
-| **Spectrogram** | Envelopes, transients, kick pitch drops, filter sweeps | **Metal GPU ring-texture shader** scrolling 512 bytes/frame with 256-entry precomputed color LUTs |
-| **Stereo & LUFS** | Unison width, panning, mono compatibility, loudness | 45° M/S Lissajous vectorscope with phosphor bloom, **ITU-R BS.1770 Momentary & Short-Term LUFS**, $-1 \dots +1$ phase correlation dot, and true dBFS L/R peak bars |
+| **Scope** | Waveforms, saturation/clipping, FM/PWM, kick–sub phase | **Metal GPU** line renderer, low-passed Schmitt trigger with sub-sample interpolation, fundamental pitch-lock + note/Hz readout (`A2 · 110.0 Hz`), noise-gated auto-gain |
+| **Spectrum** | Filter slopes, resonance, EQ balance, harmonic structure | **Metal GPU** gradient-fill & curve renderer, 8192-pt Hann `vDSP` FFT with interpolated bass curve, named bands (`SUB · LOW · LO-MID · MID · HI-MID · HIGH · AIR`), peak hold, toggleable **Harmonic Comb** ($f_0 \dots 8f_0$), and **Freeze / Ghost** trace |
+| **Spectrogram** | Envelopes, transients, kick pitch drops, filter sweeps | **Metal GPU** ring-texture fragment shader scrolling 512 bytes/frame with 256-entry precomputed color LUTs |
+| **Stereo & LUFS** | Unison width, panning, mono compatibility, XY oscilloscope music, loudness | **Metal GPU** 1024-point vectorscope with **`M/S` ↔ `XY`** toggle (45° mixing vectorscope or raw `X=L, Y=R` CRT mode), **ITU-R BS.1770 Momentary & Short-Term LUFS**, $-1 \dots +1$ phase correlation dot, and true dBFS L/R peak bars |
 
 ---
 
@@ -90,7 +90,7 @@ flowchart LR
     HW["Audio Interface / Standalone MPC"] -->|"Core Audio Input"| Engine
     Engine --> RB["Lock-Free Stereo RingBuffer"]
     RB --> DSP["AudioAnalyzer (Accelerate / vDSP)<br/>8192-pt FFT · Pitch Lock · BS.1770 LUFS"]
-    DSP --> UI["Floating NSPanel + Metal GPU (60 fps)<br/>Scope · Spectrum · Spectrogram · Stereo"]
+    DSP --> UI["Floating NSPanel · All 4 Meters on Metal GPU<br/>~6.6% CPU · ~86 MB RAM (60 fps)"]
 ```
 
 ---
@@ -112,12 +112,12 @@ auval -v aufx SScp TMcn
 swift run -c release SoundScopeVerify
 
 # Package a distributable .dmg (ad-hoc signed by default)
-./scripts/package-release.sh 0.3.0
+./scripts/package-release.sh 0.4.0
 
 # Optional: Developer ID signed + notarized .dmg
 CODESIGN_IDENTITY="Developer ID Application" \
 NOTARY_PROFILE="SoundScope-Notary" \
-./scripts/package-release.sh 0.3.0
+./scripts/package-release.sh 0.4.0
 ```
 
 ---
