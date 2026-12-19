@@ -8,17 +8,28 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: write
+permissions: {}
+
+concurrency:
+  group: ci-release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build-macos:
     name: Build, Verify, Sign & Package (macOS arm64)
     runs-on: macos-15
+    timeout-minutes: 60
+    # The signing secrets live in the `release` environment, which only main and v* tags
+    # can use. Pull requests build unsigned without it.
+    environment: ${{ github.event_name != 'pull_request' && 'release' || '' }}
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Run DSP & IPC Verification Suite
         run: swift run -c release SoundScopeVerify
@@ -32,6 +43,10 @@ jobs:
             echo "ver=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
           else
             echo "ver=0.2.0-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
+          # A tagged release must never ship unsigned because the secrets went missing.
+          if [[ "${GITHUB_REF_TYPE}" == "tag" && "$HAS_SIGNING" != "true" ]]; then
+            echo "::error::Release build without signing secrets"; exit 1
           fi
           if [[ "$HAS_SIGNING" == "true" && "${GITHUB_EVENT_NAME}" != "pull_request" ]]; then
             echo "signed=true" >> "$GITHUB_OUTPUT"
@@ -68,16 +83,18 @@ jobs:
       - name: Build, Sign, Notarize & Package DMG
         env:
           DEVELOPER_TEAM_ID: ${{ secrets.DEVELOPER_TEAM_ID }}
+          SIGNED: ${{ steps.meta.outputs.signed }}
+          VER: ${{ steps.meta.outputs.ver }}
         run: |
           set -euo pipefail
-          if [[ "${{ steps.meta.outputs.signed }}" == "true" ]]; then
+          if [[ "$SIGNED" == "true" ]]; then
             CODESIGN_IDENTITY="Developer ID Application" \
             NOTARY_PROFILE="SoundScope-Notary" \
-            ./scripts/package-release.sh "${{ steps.meta.outputs.ver }}"
+            ./scripts/package-release.sh "$VER"
             codesign -dv --verbose=4 build/SoundScope.app 2>&1 | grep -F "TeamIdentifier=$DEVELOPER_TEAM_ID"
             codesign -dv --verbose=4 build/SoundScopeSend.component 2>&1 | grep -F "TeamIdentifier=$DEVELOPER_TEAM_ID"
           else
-            ./scripts/package-release.sh "${{ steps.meta.outputs.ver }}"
+            ./scripts/package-release.sh "$VER"
           fi
 
       - name: Validate Audio Unit with Apple auval
@@ -90,21 +107,23 @@ jobs:
 
       - name: Compute DMG SHA-256
         id: sha
+        env:
+          VER: ${{ steps.meta.outputs.ver }}
         run: |
-          DMG="build/release-${{ steps.meta.outputs.ver }}/SoundScope-${{ steps.meta.outputs.ver }}-macOS.dmg"
+          DMG="build/release-${VER}/SoundScope-${VER}-macOS.dmg"
           SHA256="$(shasum -a 256 "$DMG" | awk '{print $1}')"
           echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
           echo "dmg=$DMG" >> "$GITHUB_OUTPUT"
 
       - name: Upload DMG Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: SoundScope-${{ steps.meta.outputs.ver }}-macOS-arm64
           path: ${{ steps.sha.outputs.dmg }}
 
       - name: Publish GitHub Release (on tag)
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           files: ${{ steps.sha.outputs.dmg }}
           generate_release_notes: true
